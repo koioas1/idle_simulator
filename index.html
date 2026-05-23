@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>성장 곡선 시뮬레이터 — 생쥐 대탈출</title>
+<style>
+/* ============ DESIGN TOKENS (:root) ============ */
+/* 모든 디자인 값의 단일 진실 공급원 — 색상, 간격, 반경, 그래디언트, 베벨, 외부 베이스 URL */
+:root{
+  /* 브랜드 & 액센트 컬러 */
+  --accent-cyan:#66c0f4;
+  --accent-cyan-bright:#b5dffd;
+  --action-green:#5c7e10;
+  --action-green-bright:#a4d007;
+
+  /* 표면 스택 — 페이지에서 카드까지 3단계 네이비 */
+  --surface-page:#171a21;
+  --surface-body:#1b2838;
+  --surface-card:#2a475e;
+  --surface-card-hover:#316282;
+  --surface-purchase:rgba(0,0,0,0.2);
+
+  /* 헤어라인 & 베벨 — 어두운 음각선 + 밝은 상단광 */
+  --surface-hairline:rgba(0,0,0,0.3);
+  --surface-bevel-top:rgba(255,255,255,0.05);
+
+  /* 텍스트 컬러 단계 */
+  --text-primary:#c7d5e0;
+  --text-headline:#ffffff;
+  --text-muted:#8f98a0;
+  --text-dim:#66727d;
+  --text-tag:#67c1f5;
+
+  /* 태그 배경 */
+  --tag-bg:rgba(103,193,245,0.2);
+  --tag-bg-hover:rgba(103,193,245,0.3);
+
+  /* 차트 데이터 컬러 — 빨강(소모) / 핑크(% 소모) / 노랑(획득) */
+  --chart-cost-unit:#E24B4A;
+  --chart-cost-pct:#D4537E;
+  --chart-gain:#EF9F27;
+
+  /* 간격 시스템 — 4px 기준 배수 */
+  --space-xxs:4px;
+  --space-xs:8px;
+  --space-sm:12px;
+  --space-md:16px;
+  --space-lg:24px;
+  --space-xl:32px;
+  --space-xxl:48px;
+  --space-section:64px;
+
+  /* 둥근 모서리 스케일 — 0/2/3/4 에서 멈춤 */
+  --rounded-none:0px;
+  --rounded-xs:2px;
+  --rounded-sm:3px;
+  --rounded-md:4px;
+
+  /* 복합 값 — 베벨 그림자, 시안 호버링, 그래디언트 */
+  --bevel:inset 0 1px 0 0 rgba(255,255,255,0.05), inset 0 -1px 0 0 rgba(0,0,0,0.3);
+  --cyan-ring:0 0 0 1px #66c0f4, 0 0 16px rgba(102,192,244,0.35);
+  --gradient-hero:radial-gradient(ellipse at top, #2a475e 0%, #1b2838 60%, #171a21 100%);
+  --gradient-cta:linear-gradient(to bottom, #a4d007 5%, #5c7e10 95%);
+  --gradient-cta-hover:linear-gradient(to bottom, #b6e040 5%, #6c9118 95%);
+
+  /* 타이포 스택 — Motiva Sans 우선, 시스템 폴백, 한글 폴백 */
+  --font-stack:"Motiva Sans", -apple-system, BlinkMacSystemFont, "Segoe UI",
+               "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", Arial, sans-serif;
+}
+
+/* ============ RESET & BASE ============ */
+/* 전역 초기화 및 페이지 기본 표면 */
+*{ box-sizing:border-box; margin:0; padding:0; }
+html{ scroll-behavior:smooth; }
+body{
+  background:var(--surface-page);
+  color:var(--text-primary);
+  font-family:var(--font-stack);
+  font-size:14px;
+  line-height:1.55;
+  font-variant-numeric:tabular-nums;
+  -webkit-font-smoothing:antialiased;
+}
+a{ color:var(--accent-cyan); text-decoration:none; }
+a:hover{ color:var(--accent-cyan-bright); }
+img{ display:block; max-width:100%; }
+input{ font-family:var(--font-stack); }
+
+/* ============ HERO BAND ============ */
+/* 가장 깊은 네이비 + 방사형 비네트 — 제목 + 시뮬레이터 본체 */
+.hero-band{ background:var(--gradient-hero); }
+.hero-band__inner{
+  max-width:1200px; margin:0 auto; padding:var(--space-xl) var(--space-md) var(--space-lg);
+}
+.hero-band__title{
+  font-size:39px; font-weight:400; line-height:1.2; letter-spacing:-0.005em;
+  color:var(--text-headline); margin-bottom:var(--space-xs);
+}
+.hero-band__subtitle{ font-size:14px; color:var(--text-muted); margin-bottom:var(--space-lg); }
+
+/* ============ SECTION HEADER ============ */
+/* About / 입력 / 결과 섹션 상단의 제목 + 음각 보더 */
+.section-header{
+  font-size:22px; font-weight:400; color:var(--text-headline);
+  border-bottom:1px solid var(--surface-hairline);
+  padding-bottom:var(--space-md); margin-bottom:var(--space-lg);
+}
+
+/* ============ INPUT PANEL ============ */
+/* 입력 카드 — 베벨 적용된 카드 네이비 표면 */
+.panel{
+  background:var(--surface-card); box-shadow:var(--bevel);
+  border-radius:var(--rounded-sm); padding:var(--space-lg);
+  margin-bottom:var(--space-lg);
+}
+.panel__title{
+  font-size:20px; font-weight:400; color:var(--text-headline);
+  margin-bottom:var(--space-md); display:flex; align-items:center; gap:var(--space-xs);
+}
+.panel__subtitle{
+  font-size:12px; color:var(--text-muted); margin:var(--space-md) 0 var(--space-xs);
+}
+
+/* 입력 그리드 — 반응형 자동 채움 */
+.field-grid{
+  display:grid; grid-template-columns:repeat(auto-fit, minmax(180px,1fr));
+  gap:var(--space-md);
+}
+.field{ display:flex; flex-direction:column; gap:var(--space-xxs); }
+.field__label{ font-size:12px; color:var(--text-muted); }
+/* 다크 인풋 — 음각 보더 + 시안 포커스링 */
+.field__input{
+  height:34px; background:var(--surface-page); color:var(--text-primary);
+  border:none; box-shadow:var(--bevel); border-radius:var(--rounded-xs);
+  padding:0 var(--space-sm); font-size:13px; width:100%;
+}
+.field__input:focus{ outline:none; box-shadow:inset 0 0 0 2px var(--accent-cyan); }
+
+/* ============ SEGMENT ROWS ============ */
+/* 개당 트랙 5레벨 구간별 증가율 입력 — 라벨 + 소모/획득 두 칸 */
+.seg-rows{ display:flex; flex-direction:column; gap:var(--space-xs); }
+.seg-row{
+  display:grid; grid-template-columns:96px 1fr 1fr; align-items:center; gap:var(--space-sm);
+}
+.seg-row__label{ font-size:13px; color:var(--text-muted); }
+.seg-row__head{ font-size:11px; color:var(--text-dim); }
+
+/* ============ RUN BUTTON (CTA) ============ */
+/* 단일 녹색 CTA — 시뮬레이션 실행, 그래디언트 채움 + 베벨 */
+.cta-run{
+  display:inline-flex; align-items:center; gap:var(--space-xs);
+  background:var(--gradient-cta); color:var(--text-headline);
+  font-size:15px; font-weight:400; border:none; cursor:pointer;
+  padding:10px var(--space-lg); border-radius:var(--rounded-sm);
+  box-shadow:var(--bevel); margin-bottom:var(--space-lg);
+}
+.cta-run:hover{ background:var(--gradient-cta-hover); }
+
+/* ============ BAND FILTERS ============ */
+/* 10레벨 구간 표시 체크박스 — 차트에 보일 범위 토글 */
+.band-filters{
+  display:flex; flex-wrap:wrap; gap:var(--space-md);
+  padding-top:var(--space-md); border-top:1px solid var(--surface-hairline);
+  margin-bottom:var(--space-lg);
+}
+.band-filters__hint{ font-size:13px; color:var(--text-muted); width:100%; margin-bottom:var(--space-xs); }
+.band-filters__item{
+  display:flex; align-items:center; gap:6px; font-size:13px;
+  color:var(--text-primary); cursor:pointer;
+}
+.band-filters__item input{ accent-color:var(--accent-cyan); cursor:pointer; }
+
+/* ============ SUMMARY CARDS ============ */
+/* 결과 요약 메트릭 카드 — 최종 레벨 수치 */
+.summary-cards{
+  display:grid; grid-template-columns:repeat(auto-fit, minmax(160px,1fr));
+  gap:var(--space-sm); margin-bottom:var(--space-lg);
+}
+.metric-card{
+  background:var(--surface-card); box-shadow:var(--bevel);
+  border-radius:var(--rounded-sm); padding:var(--space-md);
+}
+.metric-card__label{ font-size:12px; color:var(--text-muted); }
+.metric-card__value{
+  font-size:24px; font-weight:400; color:var(--accent-cyan);
+  margin-top:var(--space-xxs);
+}
+
+/* ============ CHART BLOCK ============ */
+/* 차트 영역 — 제목 + 점선 범례 + 캔버스 */
+.chart-block{ margin-bottom:var(--space-xl); }
+.chart-block__title{
+  font-size:22px; font-weight:400; color:var(--text-headline);
+  margin-bottom:var(--space-xs);
+}
+.chart-legend{
+  display:flex; flex-wrap:wrap; gap:var(--space-md);
+  margin-bottom:var(--space-xs); font-size:12px; color:var(--text-muted);
+}
+.chart-legend__item{ display:flex; align-items:center; gap:var(--space-xxs); }
+.chart-legend__dash{ width:18px; height:0; }
+.chart-block__canvas{
+  position:relative; width:100%; height:320px;
+  background:var(--surface-card); box-shadow:var(--bevel);
+  border-radius:var(--rounded-sm); padding:var(--space-md);
+}
+
+/* ============ ABOUT SHOWCASE (해설) ============ */
+/* 본문 네이비 표면 위 모델 설명 */
+.about-showcase{ background:var(--surface-body); }
+.about-showcase__inner{
+  max-width:1200px; margin:0 auto; padding:var(--space-xl) var(--space-md) var(--space-section);
+}
+.about-note{
+  font-size:13px; color:var(--text-primary); line-height:1.6;
+  max-width:880px;
+}
+.about-note .kw{ color:var(--accent-cyan); }
+.about-note p{ margin-bottom:var(--space-md); }
+
+/* ============ FOOTER BAND ============ */
+/* 페이지 블랙으로 한 단계 더 어두워지는 마무리 */
+.footer-band{ background:var(--surface-page); }
+.footer-band__inner{
+  max-width:940px; margin:0 auto; padding:var(--space-lg) var(--space-md);
+  display:flex; justify-content:space-between; align-items:center; gap:var(--space-md);
+}
+.footer-band__copy{ font-size:11px; color:var(--text-dim); }
+
+/* ============ RESPONSIVE OVERRIDES ============ */
+/* 1024px 이하 — 구간 입력 행 폭 축소 */
+@media (max-width:1024px){
+  .seg-row{ grid-template-columns:80px 1fr 1fr; }
+}
+@media (max-width:768px){
+  .hero-band__title{ font-size:30px; }
+  .footer-band__inner{ flex-direction:column; align-items:flex-start; }
+}
+</style>
+</head>
+<body>
+
+<!-- ============ HERO BAND ============ -->
+<!-- 제목 + 이중 트랙 성장 시뮬레이터 본체 -->
+<section class="hero-band">
+  <div class="hero-band__inner">
+    <h1 class="hero-band__title">재화 성장 곡선 시뮬레이터</h1>
+    <p class="hero-band__subtitle">방치형 클리커 · 곡선형 성장 모델 · 레벨 1~50 경제 밸런스 검증</p>
+
+    <!-- 기본 입력 -->
+    <div class="panel">
+      <div class="panel__title"><span>기본 설정</span></div>
+      <div class="field-grid">
+        <div class="field">
+          <label class="field__label">레벨 개수</label>
+          <input class="field__input" type="number" id="in-levels" value="50" min="5" max="100" step="5">
+        </div>
+        <div class="field">
+          <label class="field__label">1레벨 터치 획득량</label>
+          <input class="field__input" type="number" id="in-touch-base" value="1" min="0" step="1">
+        </div>
+        <div class="field">
+          <label class="field__label">1레벨 초당 획득량</label>
+          <input class="field__input" type="number" id="in-idle-base" value="1" min="0" step="1">
+        </div>
+      </div>
+    </div>
+
+    <!-- 터치 설정: 개당 트랙 + % 트랙 + 구간별 증가율 -->
+    <div class="panel">
+      <div class="panel__title"><span>터치 시 획득량 설정</span></div>
+      <div class="field-grid">
+        <div class="field"><label class="field__label">개당 소모재화 단일 개수</label><input class="field__input" type="number" id="in-touch-cost-add" value="15" min="0" step="1"></div>
+        <div class="field"><label class="field__label">개당 획득재화 단일 개수</label><input class="field__input" type="number" id="in-touch-gain-add" value="1" min="0" step="1"></div>
+        <div class="field"><label class="field__label">% 업그레이드 시작 배수</label><input class="field__input" type="number" id="in-touch-pct-base" value="1" min="0" step="1"></div>
+        <div class="field"><label class="field__label">% 업그레이드 레벨당 증가 (%)</label><input class="field__input" type="number" id="in-touch-pct-step" value="2" min="0" step="1"></div>
+        <div class="field"><label class="field__label">% 업그레이드 소모재화 단일 개수</label><input class="field__input" type="number" id="in-touch-pct-cost-add" value="50" min="0" step="1"></div>
+      </div>
+      <p class="panel__subtitle">개당 트랙 구간별 증가율 (%)</p>
+      <div class="seg-rows" id="seg-touch-rows"></div>
+    </div>
+
+    <!-- 방치 설정: 개당 트랙 + % 트랙 + 구간별 증가율 -->
+    <div class="panel">
+      <div class="panel__title"><span>방치 시 초당 획득량 설정</span></div>
+      <div class="field-grid">
+        <div class="field"><label class="field__label">개당 소모재화 단일 개수</label><input class="field__input" type="number" id="in-idle-cost-add" value="15" min="0" step="1"></div>
+        <div class="field"><label class="field__label">개당 획득재화 단일 개수</label><input class="field__input" type="number" id="in-idle-gain-add" value="1" min="0" step="1"></div>
+        <div class="field"><label class="field__label">% 업그레이드 시작 배수</label><input class="field__input" type="number" id="in-idle-pct-base" value="1" min="0" step="1"></div>
+        <div class="field"><label class="field__label">% 업그레이드 레벨당 증가 (%)</label><input class="field__input" type="number" id="in-idle-pct-step" value="2" min="0" step="1"></div>
+        <div class="field"><label class="field__label">% 업그레이드 소모재화 단일 개수</label><input class="field__input" type="number" id="in-idle-pct-cost-add" value="50" min="0" step="1"></div>
+      </div>
+      <p class="panel__subtitle">개당 트랙 구간별 증가율 (%)</p>
+      <div class="seg-rows" id="seg-idle-rows"></div>
+    </div>
+
+    <!-- 단일 녹색 CTA -->
+    <button class="cta-run" id="btn-run">시뮬레이션 실행</button>
+
+    <!-- 10레벨 구간 필터 -->
+    <div class="band-filters">
+      <span class="band-filters__hint">표시할 10레벨 구간</span>
+      <div id="band-filters" style="display:flex; flex-wrap:wrap; gap:var(--space-md);"></div>
+    </div>
+
+    <!-- 결과 요약 카드 -->
+    <div class="summary-cards" id="summary-cards"></div>
+
+    <!-- 터치 차트 -->
+    <div class="chart-block">
+      <h2 class="chart-block__title">터치 시 시뮬레이션</h2>
+      <div class="chart-legend">
+        <span class="chart-legend__item"><span class="chart-legend__dash" style="border-top:2px dashed var(--chart-cost-unit);"></span>개당 소모</span>
+        <span class="chart-legend__item"><span class="chart-legend__dash" style="border-top:2px dashed var(--chart-cost-pct);"></span>% 소모</span>
+        <span class="chart-legend__item"><span class="chart-legend__dash" style="border-top:2px dashed var(--chart-gain);"></span>합성 획득량</span>
+      </div>
+      <div class="chart-block__canvas">
+        <canvas id="chart-touch" role="img" aria-label="터치 시 개당 소모, 퍼센트 소모, 합성 획득량 곡선 차트">개당 트랙과 퍼센트 트랙의 소모재화, 그리고 둘을 합성한 최종 터치 획득량 곡선입니다.</canvas>
+      </div>
+    </div>
+
+    <!-- 방치 차트 -->
+    <div class="chart-block">
+      <h2 class="chart-block__title">방치 시 시뮬레이션</h2>
+      <div class="chart-legend">
+        <span class="chart-legend__item"><span class="chart-legend__dash" style="border-top:2px dashed var(--chart-cost-unit);"></span>개당 소모</span>
+        <span class="chart-legend__item"><span class="chart-legend__dash" style="border-top:2px dashed var(--chart-cost-pct);"></span>% 소모</span>
+        <span class="chart-legend__item"><span class="chart-legend__dash" style="border-top:2px dashed var(--chart-gain);"></span>합성 획득량</span>
+      </div>
+      <div class="chart-block__canvas">
+        <canvas id="chart-idle" role="img" aria-label="방치 시 개당 소모, 퍼센트 소모, 합성 초당 획득량 곡선 차트">개당 트랙과 퍼센트 트랙의 소모재화, 그리고 둘을 합성한 최종 초당 획득량 곡선입니다.</canvas>
+      </div>
+    </div>
+
+  </div>
+</section>
+
+<!-- ============ ABOUT SHOWCASE ============ -->
+<!-- 성장 모델 수식 해설 -->
+<section class="about-showcase">
+  <div class="about-showcase__inner">
+    <h2 class="section-header">성장 모델 설명</h2>
+    <div class="about-note">
+      <p><span class="kw">이중 성장 트랙</span> 구조입니다. <span class="kw">개당 트랙</span>은 기반 획득량을 5레벨 구간별 곡선형으로 키우고, <span class="kw">% 트랙</span>은 그 위에 배수를 얹습니다. 최종 획득량 = 개당 획득값 × % 배수.</p>
+      <p>개당 트랙 각 레벨값 = 이전레벨값 × (1 + 해당 구간 증가율) + 단일개수. 구간 경계에서 값은 이어지고 기울기만 바뀝니다. % 배수 = 시작배수 × (1 + 레벨당 증가)<sup>레벨</sup>. 각 트랙은 자기 소모재화를 따로 가집니다.</p>
+      <p>밸런스 원칙: 모든 구간에서 <span class="kw">소모율 ≥ 획득율</span>을 유지해야 인플레이션이 터지지 않습니다. 격차가 급격히 벌어지는 구간이 성장 둔화 지점이자 <span class="kw">광고 보상</span>을 배치할 위치입니다. Y축은 값 폭이 커 로그 스케일로 표시됩니다.</p>
+      <p>기본값은 <span class="kw">라이브 방치형 표준 곡선</span>입니다. 소모재화 증가율은 Cookie Clicker·Adventure Capitalist 계열의 황금률인 <span class="kw">레벨당 약 +15%(×1.15)</span>에서 시작해 후반 +11%로 완만해지고, 획득재화 증가율은 그보다 낮은 +5~8%로 두어 비용이 항상 성능보다 빠르게 상승하도록 설계했습니다.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============ FOOTER ============ -->
+<!-- 연락처 + 저작권 -->
+<footer class="footer-band">
+  <div class="footer-band__inner">
+    <a href="mailto:koioas1@gmail.com">koioas1@gmail.com</a>
+    <span class="footer-band__copy">© 2026 서윤준 · 생쥐 대탈출 경제 밸런스 시뮬레이터</span>
+  </div>
+</footer>
+
+<!-- ============ SCRIPT ============ -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script>
+// 차트 컬러 — CSS 변수와 동일하게 미러링 (캔버스는 CSS 변수 해석 불가)
+const C_COSTU='#E24B4A', C_COSTP='#D4537E', C_GAIN='#EF9F27';
+const GRID_COLOR='rgba(255,255,255,0.08)';
+const TICK_COLOR='rgba(199,213,224,0.7)';
+
+let touchChart=null, idleChart=null, lastData=null;
+
+// 입력값 헬퍼 — 없거나 NaN이면 폴백
+function num(id,fb){ const el=document.getElementById(id); if(!el) return fb; const v=parseFloat(el.value); return isNaN(v)?fb:v; }
+function levelsVal(){ return Math.max(5, Math.round(num('in-levels',50))); }
+function segCount(){ return Math.ceil(levelsVal()/5); }
+
+// 큰 수 단위 약어 — K/M/B (기획서 표기 규칙). 모든 값은 정수 버림 처리
+function fmt(n){
+  n=Math.floor(n);
+  if(n>=1e9) return Math.floor(n/1e9)+'B';
+  if(n>=1e6) return Math.floor(n/1e6)+'M';
+  if(n>=1e3) return Math.floor(n/1e3)+'K';
+  return n.toLocaleString('en-US');
+}
+
+// 구간별 기본 증가율 — 라이브 방치형 표준 곡선
+// 소모: ×1.15 부근에서 시작해 후반 ×1.11로 완만하게 (모든 구간 소모 > 획득 유지)
+function defRate(idx,type){
+  if(type==='cost') return [15,15,14,14,13,13,12,12,11,11][idx]??11;
+  return [8,8,7,7,6,6,5,5,5,5][idx]??5;
+}
+
+// 5레벨 구간 입력 행 동적 생성 — 레벨 개수 변경 시 재생성
+function buildSegmentRows(){
+  const segs=segCount();
+  ['touch','idle'].forEach(side=>{
+    const wrap=document.getElementById('seg-'+side+'-rows'); wrap.innerHTML='';
+    const hdr=document.createElement('div');
+    hdr.className='seg-row';
+    hdr.innerHTML='<span></span><span class="seg-row__head">소모재화 ↑</span><span class="seg-row__head">획득재화 ↑</span>';
+    wrap.appendChild(hdr);
+    for(let i=0;i<segs;i++){
+      const lo=i*5+1, hi=Math.min((i+1)*5, levelsVal());
+      const row=document.createElement('div'); row.className='seg-row';
+      row.innerHTML='<span class="seg-row__label">Lv '+lo+'~'+hi+'</span>'+
+        '<input class="field__input" type="number" id="'+side+'-cost-'+i+'" value="'+defRate(i,'cost')+'" min="0" step="1">'+
+        '<input class="field__input" type="number" id="'+side+'-gain-'+i+'" value="'+defRate(i,'gain')+'" min="0" step="1">';
+      wrap.appendChild(row);
+    }
+  });
+}
+
+// 한 트랙의 시리즈 계산 — 개당 소모/획득 + % 소모, 그리고 합성 획득량
+function buildSeries(side){
+  const levels=levelsVal();
+  const base=num('in-'+side+'-base',1);
+  const addCost=num('in-'+side+'-cost-add',1);
+  const addGain=num('in-'+side+'-gain-add',1);
+  const pctBase=num('in-'+side+'-pct-base',1);
+  const pctStep=num('in-'+side+'-pct-step',1)/100;
+  const pctCostAdd=num('in-'+side+'-pct-cost-add',1);
+
+  const costU=[], costP=[], gainFinal=[];
+  // 모든 누적값은 매 레벨 계산 후 버림 처리 (기획서: 소수점 버림 규칙)
+  let prevCostU = Math.floor(base>0?base:1); // 개당 소모재화 누적
+  let prevGain = Math.floor(base);            // 개당 획득값 누적
+  let prevCostP = Math.floor(pctBase>0?pctBase:1); // % 트랙 소모재화 누적
+  for(let L=1; L<=levels; L++){
+    const seg=Math.floor((L-1)/5);
+    const costMul=1+num(side+'-cost-'+seg, defRate(seg,'cost'))/100;
+    const gainMul=1+num(side+'-gain-'+seg, defRate(seg,'gain'))/100;
+    if(L>1){
+      prevCostU = Math.floor(prevCostU*costMul + addCost);
+      prevGain = Math.floor(prevGain*gainMul + addGain);
+      prevCostP = Math.floor(prevCostP*(1+pctStep) + pctCostAdd);
+    }
+    // % 배수 — 레벨에 따른 복리 성장. 합성 획득량은 버림 처리
+    const mult = pctBase*Math.pow(1+pctStep, L-1);
+    costU.push(prevCostU);
+    costP.push(prevCostP);
+    gainFinal.push(Math.floor(prevGain*mult));
+  }
+  return {costU, costP, gainFinal};
+}
+
+// 10레벨 구간 체크박스 동적 생성
+function buildBandFilters(){
+  const levels=levelsVal(), bands=Math.ceil(levels/10);
+  const wrap=document.getElementById('band-filters'); wrap.innerHTML='';
+  for(let b=0;b<bands;b++){
+    const lo=b*10+1, hi=Math.min((b+1)*10, levels);
+    const lbl=document.createElement('label'); lbl.className='band-filters__item';
+    lbl.innerHTML='<input type="checkbox" class="band-cb" data-lo="'+lo+'" data-hi="'+hi+'" checked> Lv '+lo+'~'+hi;
+    wrap.appendChild(lbl);
+  }
+  wrap.querySelectorAll('.band-cb').forEach(cb=>cb.addEventListener('change', applyFilter));
+}
+
+// 체크된 구간의 전체 레벨 범위 반환
+function visibleRange(){
+  const cbs=[...document.querySelectorAll('.band-cb:checked')];
+  if(!cbs.length) return null;
+  let lo=Infinity, hi=-Infinity;
+  cbs.forEach(cb=>{ lo=Math.min(lo,+cb.dataset.lo); hi=Math.max(hi,+cb.dataset.hi); });
+  return {lo,hi};
+}
+
+// 차트 1개 생성 — 점선 3개(개당소모/%소모/합성획득), 로그 Y축
+function makeChart(id, labels, cu, cp, g){
+  return new Chart(document.getElementById(id), {
+    type:'line',
+    data:{ labels, datasets:[
+      { label:'개당 소모', data:cu, borderColor:C_COSTU, borderDash:[6,4], borderWidth:2, pointRadius:0, pointHoverRadius:4, tension:0.15 },
+      { label:'% 소모', data:cp, borderColor:C_COSTP, borderDash:[3,3], borderWidth:2, pointRadius:0, pointHoverRadius:4, tension:0.15 },
+      { label:'합성 획득량', data:g, borderColor:C_GAIN, borderDash:[6,4], borderWidth:2, pointRadius:0, pointHoverRadius:4, tension:0.15 }
+    ]},
+    options:{ responsive:true, maintainAspectRatio:false,
+      interaction:{ mode:'index', intersect:false },
+      plugins:{ legend:{ display:false },
+        tooltip:{ callbacks:{ title:(i)=>'Lv. '+i[0].label, label:(c)=>c.dataset.label+': '+fmt(c.parsed.y) } } },
+      scales:{
+        x:{ title:{ display:true, text:'레벨', color:TICK_COLOR }, grid:{ color:GRID_COLOR }, ticks:{ color:TICK_COLOR, maxTicksLimit:12 } },
+        y:{ type:'logarithmic', title:{ display:true, text:'재화 수량 (로그)', color:TICK_COLOR }, grid:{ color:GRID_COLOR }, ticks:{ color:TICK_COLOR, callback:(v)=>fmt(v) } }
+      }}
+  });
+}
+
+// 체크박스 필터 적용 — 선택 범위로 데이터 슬라이스 후 재그리기
+function applyFilter(){
+  if(!lastData) return;
+  const r=visibleRange(), {touch,idle}=lastData;
+  let labels, t=[[],[],[]], d=[[],[],[]];
+  if(!r){ labels=[]; }
+  else { const s=r.lo-1, e=r.hi;
+    labels=lastData.labels.slice(s,e);
+    t=[touch.costU.slice(s,e), touch.costP.slice(s,e), touch.gainFinal.slice(s,e)];
+    d=[idle.costU.slice(s,e), idle.costP.slice(s,e), idle.gainFinal.slice(s,e)];
+  }
+  if(touchChart) touchChart.destroy();
+  if(idleChart) idleChart.destroy();
+  touchChart=makeChart('chart-touch', labels, t[0],t[1],t[2]);
+  idleChart=makeChart('chart-idle', labels, d[0],d[1],d[2]);
+}
+
+// 시뮬레이션 실행 — 전체 시리즈 계산 + 요약 카드 + 차트
+function run(){
+  const levels=levelsVal(), L=levels-1;
+  lastData={ labels:Array.from({length:levels},(_,i)=>i+1), touch:buildSeries('touch'), idle:buildSeries('idle') };
+  const cards=[
+    {label:'최종 터치 획득량', val:fmt(lastData.touch.gainFinal[L])},
+    {label:'최종 터치 개당비용', val:fmt(lastData.touch.costU[L])},
+    {label:'최종 초당 획득량', val:fmt(lastData.idle.gainFinal[L])},
+    {label:'최종 초당 개당비용', val:fmt(lastData.idle.costU[L])}
+  ];
+  document.getElementById('summary-cards').innerHTML=cards.map(c=>
+    '<div class="metric-card"><div class="metric-card__label">'+c.label+'</div>'+
+    '<div class="metric-card__value">'+c.val+'</div></div>').join('');
+  applyFilter();
+}
+
+// 레벨 개수 변경 시 구간 행/체크박스 재생성
+document.getElementById('in-levels').addEventListener('change', ()=>{ buildSegmentRows(); buildBandFilters(); });
+document.getElementById('btn-run').addEventListener('click', run);
+
+// 초기 렌더
+buildSegmentRows(); buildBandFilters(); run();
+</script>
+
+</body>
+</html>
